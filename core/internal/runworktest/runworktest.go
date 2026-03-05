@@ -32,7 +32,7 @@ func New() *FakeRunWork {
 			fake.allWork = append(fake.allWork, x)
 			fake.mu.Unlock()
 
-			if rec, ok := x.(runwork.WorkRecord); ok {
+			if rec, ok := x.WorkImpl.(runwork.WorkRecord); ok {
 				fake.mu.Lock()
 				fake.allRecords = append(fake.allRecords, rec.Record)
 				fake.mu.Unlock()

@@ -80,7 +80,7 @@ func wandbFileWithRecords(
 	}
 }
 
-// testWork is a fake runwork.Work for tests.
+// testWork is a fake runwork.WorkImpl for tests.
 type testWork struct {
 	runwork.SimpleScheduleMixin
 	runwork.AlwaysAcceptMixin
@@ -89,12 +89,12 @@ type testWork struct {
 	ID int // for equality assertions in tests
 }
 
-var _ runwork.Work = &testWork{}
+var _ runwork.WorkImpl = &testWork{}
 
-// ToRecord implements Work.ToRecord.
+// ToRecord implements WorkImpl.ToRecord.
 func (w *testWork) ToRecord() *spb.Record { return nil }
 
-// DebugInfo implements Work.DebugInfo.
+// DebugInfo implements WorkImpl.DebugInfo.
 func (w *testWork) DebugInfo() string {
 	return "scheduleCountingWork"
 }
@@ -189,13 +189,16 @@ func Test_TurnsAllRecordsIntoWork(t *testing.T) {
 		&spb.Record{Num: 2},
 		exitRecord(0),
 	)
-	work1 := &testWork{ID: 1}
-	work2 := &testWork{ID: 2}
-	exitWork := &testWork{ID: 3}
+	work1 := runwork.NoRequest(&testWork{ID: 1})
+	work2 := runwork.NoRequest(&testWork{ID: 2})
+	exitWork := runwork.NoRequest(&testWork{ID: 3})
 	gomock.InOrder(
-		x.MockRecordParser.EXPECT().Parse(isRecordWithNumber(1)).Return(work1),
-		x.MockRecordParser.EXPECT().Parse(isRecordWithNumber(2)).Return(work2),
-		x.MockRecordParser.EXPECT().Parse(isExitRecord(0)).Return(exitWork),
+		x.MockRecordParser.EXPECT().
+			Parse(isRecordWithNumber(1)).Return(work1.WorkImpl),
+		x.MockRecordParser.EXPECT().
+			Parse(isRecordWithNumber(2)).Return(work2.WorkImpl),
+		x.MockRecordParser.EXPECT().
+			Parse(isExitRecord(0)).Return(exitWork.WorkImpl),
 	)
 
 	err := x.RunReader.ProcessTransactionLog(context.Background())
@@ -209,11 +212,13 @@ func Test_TurnsAllRecordsIntoWork(t *testing.T) {
 func Test_CreatesExitRecordIfNotSeen(t *testing.T) {
 	x := setup(t)
 	wandbFileWithRecords(t, x.TransactionLog, &spb.Record{Num: 1})
-	work1 := &testWork{ID: 1}
-	exitWork := &testWork{ID: 2}
+	work1 := runwork.NoRequest(&testWork{ID: 1})
+	exitWork := runwork.NoRequest(&testWork{ID: 2})
 	gomock.InOrder(
-		x.MockRecordParser.EXPECT().Parse(isRecordWithNumber(1)).Return(work1),
-		x.MockRecordParser.EXPECT().Parse(isExitRecord(1)).Return(exitWork),
+		x.MockRecordParser.EXPECT().
+			Parse(isRecordWithNumber(1)).Return(work1.WorkImpl),
+		x.MockRecordParser.EXPECT().
+			Parse(isExitRecord(1)).Return(exitWork.WorkImpl),
 	)
 
 	err := x.RunReader.ProcessTransactionLog(context.Background())
@@ -233,13 +238,16 @@ func Test_CreatesRunStartRequest(t *testing.T) {
 			RecordType: &spb.Record_Run{Run: &spb.RunRecord{}},
 		},
 	)
-	runWork := &testWork{ID: 1}
-	runStartWork := &testWork{ID: 2}
-	exitWork := &testWork{ID: 3}
+	runWork := runwork.NoRequest(&testWork{ID: 1})
+	runStartWork := runwork.NoRequest(&testWork{ID: 2})
+	exitWork := runwork.NoRequest(&testWork{ID: 3})
 	gomock.InOrder(
-		x.MockRecordParser.EXPECT().Parse(isRecordWithNumber(1)).Return(runWork),
-		x.MockRecordParser.EXPECT().Parse(isRunStartRequest()).Return(runStartWork),
-		x.MockRecordParser.EXPECT().Parse(isExitRecord(1)).Return(exitWork),
+		x.MockRecordParser.EXPECT().
+			Parse(isRecordWithNumber(1)).Return(runWork.WorkImpl),
+		x.MockRecordParser.EXPECT().
+			Parse(isRunStartRequest()).Return(runStartWork.WorkImpl),
+		x.MockRecordParser.EXPECT().
+			Parse(isExitRecord(1)).Return(exitWork.WorkImpl),
 	)
 
 	err := x.RunReader.ProcessTransactionLog(context.Background())
